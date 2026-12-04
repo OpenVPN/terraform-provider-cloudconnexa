@@ -60,20 +60,33 @@ func resourceNetworkIPService() *schema.Resource {
 				Elem:     resourceNetworkIpServiceConfig(),
 			},
 			"network_id": {
-				Type:     schema.TypeString,
-				Required: true,
+				Type:        schema.TypeString,
+				Required:    true,
+				Description: networkIPServiceNetworkIDDescription,
 			},
 		},
 	}
 }
 
+const networkIPServiceNetworkIDDescription = "The ID of the network the IP service belongs to. " +
+	"Changing it moves the IP service to that network in place: the IP service keeps its ID. " +
+	"The API rejects the move, and the IP service stays on its current network, when the target network has reached its routes limit, " +
+	"when a subnet of the IP service overlaps another IP service on the current network, " +
+	"or when Routes Advanced Configuration is enabled."
+
 // resourceNetworkIpServiceUpdate updates an existing network IP service
 func resourceNetworkIpServiceUpdate(ctx context.Context, data *schema.ResourceData, i interface{}) diag.Diagnostics {
 	c := i.(*cloudconnexa.Client)
 
-	_, err := c.NetworkIPServices.Update(data.Id(), resourceDataToNetworkIpService(data))
+	service := resourceDataToNetworkIpService(data)
+	updated, err := c.NetworkIPServices.Update(data.Id(), service)
 	if err != nil {
+		data.Partial(true)
 		return diag.FromErr(err)
+	}
+	if data.HasChange("network_id") && updated.NetworkItemID != service.NetworkItemID {
+		data.Partial(true)
+		return diag.Errorf("network IP service %s was not moved to network %s: the API kept it on network %s", data.Id(), service.NetworkItemID, updated.NetworkItemID)
 	}
 	return resourceNetworkIpServiceRead(ctx, data, i)
 }
