@@ -83,6 +83,7 @@ resource "cloudconnexa_network_connector" "production_us_east" {
   description   = "Production network connector in US East region"
   vpn_region_id = "us-east-1"
   network_id    = cloudconnexa_network.production_network.id
+  cn            = "production-us-east.example.com"
 }
 
 resource "cloudconnexa_network_connector" "production_us_west" {
@@ -607,6 +608,7 @@ output "connector_summary" {
 
 ### Optional
 
+- `cn` (String) The certificate CN that the connector's certificate must match when a custom certificate authority is used. Up to 64 characters, without leading or trailing whitespace. Several devices and connectors may share a CN. Removing it from the configuration removes the CN, including one set outside Terraform. Not allowed together with `ipsec_config`.
 - `description` (String) The description for the UI. Defaults to `Managed by Terraform`.
 - `ipsec_config` (Block List, Max: 1) (see [below for nested schema](#nestedblock--ipsec_config))
 - `status` (String) The status of the connector. Valid values are `ACTIVE` or `SUSPENDED`. When set to `SUSPENDED`, the connector will be suspended. Note: This is a write-only field - the API does not return connector status.

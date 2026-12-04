@@ -27,13 +27,28 @@ func TestAccCloudConnexaConnector_basic(t *testing.T) {
 		CheckDestroy:      testAccCheckCloudConnexaConnectorDestroy,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCloudConnexaConnectorConfigBasic(rName),
+				Config: testAccCloudConnexaConnectorConfigBasic(rName, "connector-1.example.com"),
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckCloudConnexaConnectorExists(resourceName),
 					resource.TestCheckResourceAttr(resourceName, "name", rName),
 					resource.TestCheckResourceAttrSet(resourceName, "vpn_region_id"),
 					resource.TestCheckResourceAttrSet(resourceName, "host_id"),
+					resource.TestCheckResourceAttr(resourceName, "cn", "connector-1.example.com"),
 				),
+			},
+			{
+				Config: testAccCloudConnexaConnectorConfigBasic(rName, "connector-2.example.com"),
+				Check:  resource.TestCheckResourceAttr(resourceName, "cn", "connector-2.example.com"),
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"token", "profile", "status"},
+			},
+			{
+				Config: testAccCloudConnexaConnectorConfigBasic(rName, ""),
+				Check:  resource.TestCheckResourceAttr(resourceName, "cn", ""),
 			},
 		},
 	})
@@ -99,7 +114,11 @@ func testAccCheckCloudConnexaConnectorDestroy(s *terraform.State) error {
 //
 // Returns:
 //   - string: The Terraform configuration as a string
-func testAccCloudConnexaConnectorConfigBasic(rName string) string {
+func testAccCloudConnexaConnectorConfigBasic(rName, cn string) string {
+	cnLine := ""
+	if cn != "" {
+		cnLine = fmt.Sprintf("cn            = %q", cn)
+	}
 	return fmt.Sprintf(`
 provider "cloudconnexa" {
   base_url = "%[1]s"
@@ -114,6 +133,7 @@ resource "cloudconnexa_host_connector" "test" {
   name          = "%[2]s"
   vpn_region_id = "us-east-1"
   host_id       = cloudconnexa_host.test.id
+  %[3]s
 }
-`, testBaseURL, rName)
+`, testBaseURL, rName, cnLine)
 }

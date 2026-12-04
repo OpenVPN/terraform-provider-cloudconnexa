@@ -37,6 +37,7 @@ func resourceNetworkConnector() *schema.Resource {
 				ValidateFunc: validation.StringLenBetween(1, 120),
 				Description:  "The description for the UI. Defaults to `Managed by Terraform`.",
 			},
+			"cn": networkConnectorCNSchema(),
 			"vpn_region_id": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -334,7 +335,7 @@ func resourceNetworkConnectorUpdate(ctx context.Context, d *schema.ResourceData,
 	}
 
 	// Handle other field changes
-	if d.HasChanges("name", "description", "vpn_region_id", "ipsec_config") {
+	if d.HasChanges("name", "description", "cn", "vpn_region_id", "ipsec_config") {
 		connector := resourceDataToNetworkConnector(d)
 		_, err := c.NetworkConnectors.Update(connector)
 		if err != nil {
@@ -437,6 +438,7 @@ func resourceDataToNetworkConnector(data *schema.ResourceData) cloudconnexa.Netw
 		NetworkItemType: "NETWORK",
 		VpnRegionID:     vpnRegionId,
 		Description:     description,
+		CN:              data.Get("cn").(string),
 	}
 	ipSecConfigs := data.Get("ipsec_config").([]interface{})
 	if len(ipSecConfigs) > 0 {
@@ -496,6 +498,7 @@ func setNetworkConnectorData(d *schema.ResourceData, connector *cloudconnexa.Net
 	d.SetId(connector.ID)
 	d.Set("name", connector.Name)
 	d.Set("description", connector.Description)
+	d.Set("cn", connector.CN)
 	d.Set("vpn_region_id", connector.VpnRegionID)
 	d.Set("network_id", connector.NetworkItemID)
 	d.Set("ip_v4_address", connector.IPv4Address)

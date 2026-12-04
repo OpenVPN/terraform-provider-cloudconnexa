@@ -192,7 +192,7 @@ output "team_member_ids" {
 
 ### Optional
 
-- `devices` (Block List, Max: 1) When a user signs in, the device that they use will be added to their account. You can read more at [CloudConnexa Device](https://openvpn.net/cloud-docs/device/). (see [below for nested schema](#nestedblock--devices))
+- `devices` (Block List, Deprecated) (see [below for nested schema](#nestedblock--devices))
 - `email` (String) An invitation to CloudConnexa account will be sent to this email. It will include an initial password and a VPN setup guide.
 - `first_name` (String) User's first name.
 - `last_name` (String) User's last name.

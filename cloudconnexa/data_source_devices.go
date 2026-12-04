@@ -42,6 +42,7 @@ func dataSourceDevices() *schema.Resource {
 							Computed:    true,
 							Description: "The device description.",
 						},
+						"cn": cnDataSourceSchema("device"),
 						"platform": {
 							Type:        schema.TypeString,
 							Computed:    true,
@@ -96,6 +97,7 @@ func flattenDevices(devices []cloudconnexa.DeviceDetail) []interface{} {
 			"id":          dev.ID,
 			"name":        dev.Name,
 			"description": dev.Description,
+			"cn":          dev.CN,
 			"platform":    dev.Platform,
 			"user_id":     dev.UserID,
 		}
@@ -135,6 +137,7 @@ func dataSourceDevice() *schema.Resource {
 				Computed:    true,
 				Description: "The device description.",
 			},
+			"cn": cnDataSourceSchema("device"),
 			"platform": {
 				Type:        schema.TypeString,
 				Computed:    true,
@@ -164,6 +167,7 @@ func dataSourceDeviceRead(ctx context.Context, d *schema.ResourceData, m interfa
 	d.SetId(device.ID)
 	d.Set("name", device.Name)
 	d.Set("description", device.Description)
+	d.Set("cn", device.CN)
 	d.Set("platform", device.Platform)
 	d.Set("user_id", device.UserID)
 

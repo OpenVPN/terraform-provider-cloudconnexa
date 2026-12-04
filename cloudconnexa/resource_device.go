@@ -43,6 +43,7 @@ func resourceDevice() *schema.Resource {
 				Description:  "The description of the device.",
 				ValidateFunc: validation.StringLenBetween(0, 120),
 			},
+			"cn": cnResourceSchema("device"),
 			"client_uuid": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -86,6 +87,7 @@ func resourceDeviceCreate(ctx context.Context, d *schema.ResourceData, m interfa
 	req := cloudconnexa.DeviceCreateRequest{
 		Name:        d.Get("name").(string),
 		Description: d.Get("description").(string),
+		CN:          d.Get("cn").(string),
 		ClientUUID:  d.Get("client_uuid").(string),
 	}
 
@@ -111,6 +113,7 @@ func resourceDeviceRead(ctx context.Context, d *schema.ResourceData, m interface
 	d.Set("device_id", device.ID)
 	d.Set("name", device.Name)
 	d.Set("description", device.Description)
+	d.Set("cn", device.CN)
 	d.Set("user_id", device.UserID)
 	d.Set("client_uuid", device.ClientUUID)
 	d.Set("platform", device.Platform)
@@ -121,15 +124,16 @@ func resourceDeviceRead(ctx context.Context, d *schema.ResourceData, m interface
 	return nil
 }
 
-// resourceDeviceUpdate pushes name/description changes back to CloudConnexa.
+// resourceDeviceUpdate pushes name/description/cn changes back to CloudConnexa.
 func resourceDeviceUpdate(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	c := m.(*cloudconnexa.Client)
 
-	if d.HasChanges("name", "description") {
-		// Both fields are always sent so omitempty on the SDK struct doesn't blank a value the user kept.
+	if d.HasChanges("name", "description", "cn") {
+		// All fields are always sent: the API clears a CN that is missing from the request, and omitempty on the SDK struct would otherwise blank a value the user kept.
 		req := cloudconnexa.DeviceUpdateRequest{
 			Name:        d.Get("name").(string),
 			Description: d.Get("description").(string),
+			CN:          d.Get("cn").(string),
 		}
 		userID := d.Get("user_id").(string)
 		if _, err := c.Devices.Update(userID, d.Id(), req); err != nil {

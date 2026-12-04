@@ -76,6 +76,7 @@ resource "cloudconnexa_host_connector" "primary_datacenter" {
   description   = "Primary data center connector in US East"
   host_id       = cloudconnexa_host.onprem_datacenter.id
   vpn_region_id = "us-east-1"
+  cn            = "primary-datacenter.example.com"
 }
 
 # 2. Branch office connectors for different regions
@@ -437,6 +438,7 @@ output "connector_summary" {
 
 ### Optional
 
+- `cn` (String) The certificate CN that the connector's certificate must match when a custom certificate authority is used. Up to 64 characters, without leading or trailing whitespace. Several devices and connectors may share a CN. Removing it from the configuration removes the CN, including one set outside Terraform.
 - `description` (String) The description for the UI. Defaults to `Managed by Terraform`.
 - `status` (String) The status of the connector. Valid values are `ACTIVE` or `SUSPENDED`. When set to `SUSPENDED`, the connector will be suspended. Note: This is a write-only field - the API does not return connector status.
 
