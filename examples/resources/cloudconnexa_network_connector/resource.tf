@@ -61,6 +61,7 @@ resource "cloudconnexa_network_connector" "production_us_east" {
   description   = "Production network connector in US East region"
   vpn_region_id = "us-east-1"
   network_id    = cloudconnexa_network.production_network.id
+  cn            = "production-us-east.example.com"
 }
 
 resource "cloudconnexa_network_connector" "production_us_west" {

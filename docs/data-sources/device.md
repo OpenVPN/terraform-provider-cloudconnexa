@@ -37,12 +37,13 @@ output "device_info" {
 ### Required
 
 - `device_id` (String) The device ID.
+- `user_id` (String) The user ID that owns the device. Required by the CloudConnexa API.
 
 ### Read-Only
 
+- `cn` (String) The certificate CN of the device; empty when none is set.
 - `description` (String) The device description.
 - `id` (String) The device ID.
 - `name` (String) The device name.
 - `platform` (String) The device platform.
 - `status` (String) The device status.
-- `user_id` (String) The user ID associated with this device.

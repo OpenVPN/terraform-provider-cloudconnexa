@@ -34,21 +34,23 @@ func TestAccCloudConnexaDevice_basic(t *testing.T) {
 		CheckDestroy:      testAccCheckCloudConnexaDeviceDestroy,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCloudConnexaDeviceConfig(userID, name1, desc1),
+				Config: testAccCloudConnexaDeviceConfig(userID, name1, desc1, "device-1.example.com"),
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckCloudConnexaDeviceExists(rn),
 					resource.TestCheckResourceAttr(rn, "user_id", userID),
 					resource.TestCheckResourceAttr(rn, "name", name1),
 					resource.TestCheckResourceAttr(rn, "description", desc1),
+					resource.TestCheckResourceAttr(rn, "cn", "device-1.example.com"),
 					resource.TestCheckResourceAttrSet(rn, "device_id"),
 				),
 			},
 			{
-				Config: testAccCloudConnexaDeviceConfig(userID, name2, desc2),
+				Config: testAccCloudConnexaDeviceConfig(userID, name2, desc2, "device-2.example.com"),
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckCloudConnexaDeviceExists(rn),
 					resource.TestCheckResourceAttr(rn, "name", name2),
 					resource.TestCheckResourceAttr(rn, "description", desc2),
+					resource.TestCheckResourceAttr(rn, "cn", "device-2.example.com"),
 				),
 			},
 			{
@@ -56,6 +58,13 @@ func TestAccCloudConnexaDevice_basic(t *testing.T) {
 				ImportState:       true,
 				ImportStateIdFunc: testAccCloudConnexaDeviceImportStateIdFunc(rn),
 				ImportStateVerify: true,
+			},
+			{
+				Config: testAccCloudConnexaDeviceConfig(userID, name2, desc2, ""),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckCloudConnexaDeviceExists(rn),
+					resource.TestCheckResourceAttr(rn, "cn", ""),
+				),
 			},
 		},
 	})
@@ -139,7 +148,11 @@ func testAccCloudConnexaDeviceImportStateIdFunc(n string) resource.ImportStateId
 
 // testAccCloudConnexaDeviceConfig renders the minimal Terraform config the
 // acceptance test applies for each step.
-func testAccCloudConnexaDeviceConfig(userID, name, description string) string {
+func testAccCloudConnexaDeviceConfig(userID, name, description, cn string) string {
+	cnLine := ""
+	if cn != "" {
+		cnLine = fmt.Sprintf("cn          = %q", cn)
+	}
 	return fmt.Sprintf(`
 provider "cloudconnexa" {
 	base_url = %q
@@ -149,6 +162,7 @@ resource "cloudconnexa_device" "test" {
 	user_id     = %q
 	name        = %q
 	description = %q
+	%s
 }
-`, testBaseURL, userID, name, description)
+`, testBaseURL, userID, name, description, cnLine)
 }

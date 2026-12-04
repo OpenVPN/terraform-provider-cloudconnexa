@@ -54,6 +54,7 @@ resource "cloudconnexa_host_connector" "primary_datacenter" {
   description   = "Primary data center connector in US East"
   host_id       = cloudconnexa_host.onprem_datacenter.id
   vpn_region_id = "us-east-1"
+  cn            = "primary-datacenter.example.com"
 }
 
 # 2. Branch office connectors for different regions
