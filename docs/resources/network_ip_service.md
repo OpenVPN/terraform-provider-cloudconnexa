@@ -968,7 +968,7 @@ output "service_summary" {
 ### Required
 
 - `name` (String)
-- `network_id` (String)
+- `network_id` (String) The ID of the network the IP service belongs to. Changing it moves the IP service to that network in place: the IP service keeps its ID. The API rejects the move, and the IP service stays on its current network, when the target network has reached its routes limit, when a subnet of the IP service overlaps another IP service on the current network, or when Routes Advanced Configuration is enabled.
 - `type` (String)
 
 ### Optional

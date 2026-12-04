@@ -578,7 +578,7 @@ output "application_summary" {
 ### Required
 
 - `name` (String)
-- `network_id` (String)
+- `network_id` (String) The ID of the network the application belongs to. Changing it moves the application to that network in place: the application keeps its ID. The API rejects the move, and the application stays on its current network, when the target network has reached its application limit, when a domain of the application is used by another application on the current network, or when the application is shared through AppHub.
 - `routes` (Block List, Min: 1) (see [below for nested schema](#nestedblock--routes))
 
 ### Optional

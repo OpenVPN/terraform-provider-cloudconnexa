@@ -50,21 +50,33 @@ func resourceNetworkApplication() *schema.Resource {
 				Elem:     resourceNetworkApplicationConfig(),
 			},
 			"network_id": {
-				Type:     schema.TypeString,
-				Required: true,
-				ForceNew: true,
+				Type:        schema.TypeString,
+				Required:    true,
+				Description: networkApplicationNetworkIDDescription,
 			},
 		},
 	}
 }
 
+const networkApplicationNetworkIDDescription = "The ID of the network the application belongs to. " +
+	"Changing it moves the application to that network in place: the application keeps its ID. " +
+	"The API rejects the move, and the application stays on its current network, when the target network has reached its application limit, " +
+	"when a domain of the application is used by another application on the current network, " +
+	"or when the application is shared through AppHub."
+
 // resourceNetworkApplicationUpdate handles updates to an existing network application
 func resourceNetworkApplicationUpdate(ctx context.Context, data *schema.ResourceData, i interface{}) diag.Diagnostics {
 	c := i.(*cloudconnexa.Client)
 
-	_, err := c.NetworkApplications.Update(data.Id(), resourceDataToNetworkApplication(data))
+	application := resourceDataToNetworkApplication(data)
+	updated, err := c.NetworkApplications.Update(data.Id(), application)
 	if err != nil {
+		data.Partial(true)
 		return diag.FromErr(err)
+	}
+	if data.HasChange("network_id") && updated.NetworkItemID != application.NetworkItemID {
+		data.Partial(true)
+		return diag.Errorf("network application %s was not moved to network %s: the API kept it on network %s", data.Id(), application.NetworkItemID, updated.NetworkItemID)
 	}
 	return resourceNetworkApplicationRead(ctx, data, i)
 }
