@@ -74,7 +74,7 @@ func resourceHostConnector() *schema.Resource {
 				Type:         schema.TypeString,
 				Optional:     true,
 				Default:      "ACTIVE",
-				Description:  "The status of the connector. Valid values are `ACTIVE` or `SUSPENDED`. When set to `SUSPENDED`, the connector will be suspended. Note: This is a write-only field - the API does not return connector status.",
+				Description:  "The status of the connector. Valid values are `ACTIVE` or `SUSPENDED`. When set to `SUSPENDED`, the connector will be suspended. Read from the connector's license: a connector without a license, for example one suspended outside Terraform or one left without a seat on a seat-based subscription, is reported as `SUSPENDED`, and `ACTIVE` licenses it again.",
 				ValidateFunc: validation.StringInSlice([]string{"ACTIVE", "SUSPENDED"}, false),
 			},
 			"connection_status": {
@@ -145,6 +145,9 @@ func resourceHostConnectorCreate(ctx context.Context, d *schema.ResourceData, m 
 		return diag.FromErr(err)
 	}
 	d.SetId(conn.ID)
+	if err := applyConnectorStatus(d.Get("status").(string), conn.Licensed, conn.ID, c.HostConnectors.Suspend, c.HostConnectors.Activate); err != nil {
+		return append(diags, diag.FromErr(err)...)
+	}
 	profile, err := c.HostConnectors.GetProfile(conn.ID)
 	if err != nil {
 		return append(diags, diag.FromErr(err)...)
@@ -187,6 +190,7 @@ func resourceHostConnectorRead(ctx context.Context, d *schema.ResourceData, m in
 		d.Set("ip_v4_address", connector.IPv4Address)
 		d.Set("ip_v6_address", connector.IPv6Address)
 		d.Set("connection_status", connector.ConnectionStatus)
+		d.Set("status", connectorStatus(connector.Licensed))
 		profile, err := c.HostConnectors.GetProfile(connector.ID)
 		if err != nil {
 			return append(diags, diag.FromErr(err)...)
