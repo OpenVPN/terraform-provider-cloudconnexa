@@ -12,9 +12,10 @@ Use `cloudconnexa_connector` to create an CloudConnexa connector.
 
 ~> NOTE: This only creates the CloudConnexa connector object. Additional manual steps are required to associate a host in your infrastructure with the connector. Go to https://openvpn.net/cloud-docs/connector/ for more information.
 
-~> **WARNING: Status Field Limitation** The `status` field is **write-only**. The CloudConnexa API does not return the connector status in GET responses. This means:
+-> **NOTE: Connector status** The `status` field follows the connector's license: suspending a connector removes its license and activating it restores the license. This means:
 - Terraform can suspend/activate connectors via the `status` field
-- Terraform **cannot detect** external status changes (e.g., via CloudConnexa UI)
+- Terraform detects status changes made outside Terraform (e.g., via CloudConnexa UI) and plans to restore the configured status
+- On a seat-based subscription, a connector left without a seat (e.g., after seats are cancelled) is reported as `SUSPENDED`. Creating a connector with `status = "ACTIVE"`, or applying `ACTIVE` to a `SUSPENDED` one, takes a seat for it
 - Default value is `ACTIVE`. If you need to suspend, explicitly set `status = "SUSPENDED"`
 
 ## Example Usage
@@ -609,7 +610,7 @@ output "connector_summary" {
 
 - `description` (String) The description for the UI. Defaults to `Managed by Terraform`.
 - `ipsec_config` (Block List, Max: 1) (see [below for nested schema](#nestedblock--ipsec_config))
-- `status` (String) The status of the connector. Valid values are `ACTIVE` or `SUSPENDED`. When set to `SUSPENDED`, the connector will be suspended. Note: This is a write-only field - the API does not return connector status.
+- `status` (String) The status of the connector. Valid values are `ACTIVE` or `SUSPENDED`. When set to `SUSPENDED`, the connector will be suspended. Read from the connector's license: a connector without a license, for example one suspended outside Terraform or one left without a seat on a seat-based subscription, is reported as `SUSPENDED`, and `ACTIVE` licenses it again.
 
 ### Read-Only
 

@@ -9,9 +9,10 @@ description: |-
 
 {{ .Description | trimspace }}
 
-~> **WARNING: Status Field Limitation** The `status` field is **write-only**. The CloudConnexa API does not return the connector status in GET responses. This means:
+-> **NOTE: Connector status** The `status` field follows the connector's license: suspending a connector removes its license and activating it restores the license. This means:
 - Terraform can suspend/activate connectors via the `status` field
-- Terraform **cannot detect** external status changes (e.g., via CloudConnexa UI)
+- Terraform detects status changes made outside Terraform (e.g., via CloudConnexa UI) and plans to restore the configured status
+- On a seat-based subscription, a connector left without a seat (e.g., after seats are cancelled) is reported as `SUSPENDED`. Creating a connector with `status = "ACTIVE"`, or applying `ACTIVE` to a `SUSPENDED` one, takes a seat for it
 - Default value is `ACTIVE`. If you need to suspend, explicitly set `status = "SUSPENDED"`
 
 ## Example Usage
