@@ -82,7 +82,7 @@ func resourceNetworkConnector() *schema.Resource {
 				Type:         schema.TypeString,
 				Optional:     true,
 				Default:      "ACTIVE",
-				Description:  "The status of the connector. Valid values are `ACTIVE` or `SUSPENDED`. When set to `SUSPENDED`, the connector will be suspended. Note: This is a write-only field - the API does not return connector status.",
+				Description:  "The status of the connector. Valid values are `ACTIVE` or `SUSPENDED`. When set to `SUSPENDED`, the connector will be suspended. Read from the connector's license: a connector without a license, for example one suspended outside Terraform or one left without a seat on a seat-based subscription, is reported as `SUSPENDED`, and `ACTIVE` licenses it again.",
 				ValidateFunc: validation.StringInSlice([]string{"ACTIVE", "SUSPENDED"}, false),
 			},
 			"connection_status": {
@@ -361,6 +361,9 @@ func resourceNetworkConnectorCreate(ctx context.Context, d *schema.ResourceData,
 		return diag.FromErr(err)
 	}
 	d.SetId(conn.ID)
+	if err := applyConnectorStatus(d.Get("status").(string), conn.Licensed, conn.ID, c.NetworkConnectors.Suspend, c.NetworkConnectors.Activate); err != nil {
+		return append(diags, diag.FromErr(err)...)
+	}
 	if conn.TunnelingProtocol == "OPENVPN" {
 		profile, err := c.NetworkConnectors.GetProfile(conn.ID)
 		if err != nil {
@@ -398,6 +401,7 @@ func resourceNetworkConnectorRead(ctx context.Context, d *schema.ResourceData, m
 		return append(diags, diag.Errorf("Failed to get network connector with ID: %s, %s", id, err)...)
 	}
 	setNetworkConnectorData(d, connector)
+	d.Set("status", connectorStatus(connector.Licensed))
 
 	// The profile is refreshed so a revocation made outside Terraform is picked up on the next
 	// plan. The token is deliberately not refreshed: every token request mints a new one on the
@@ -501,8 +505,6 @@ func setNetworkConnectorData(d *schema.ResourceData, connector *cloudconnexa.Net
 	d.Set("ip_v4_address", connector.IPv4Address)
 	d.Set("ip_v6_address", connector.IPv6Address)
 	d.Set("connection_status", connector.ConnectionStatus)
-	// Note: status is not read from API as SDK doesn't support it.
-	// Terraform manages status locally via suspend/activate operations.
 	if connector.IPSecConfig != nil {
 		ipSecConfig := make(map[string]interface{})
 		ipSecConfig["platform"] = connector.IPSecConfig.Platform
@@ -538,6 +540,23 @@ func setNetworkConnectorData(d *schema.ResourceData, connector *cloudconnexa.Net
 		ipSecConfig["domain"] = connector.IPSecConfig.Domain
 		d.Set("ipsec_config", []interface{}{ipSecConfig})
 	}
+}
+
+func connectorStatus(licensed bool) string {
+	if licensed {
+		return "ACTIVE"
+	}
+	return "SUSPENDED"
+}
+
+func applyConnectorStatus(want string, licensed bool, id string, suspend, activate func(string) error) error {
+	if want == connectorStatus(licensed) {
+		return nil
+	}
+	if want == "SUSPENDED" {
+		return suspend(id)
+	}
+	return activate(id)
 }
 
 func toStrings(strings []interface{}) []string {
