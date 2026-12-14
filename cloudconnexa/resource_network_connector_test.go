@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -323,6 +324,7 @@ const ipSecConnectorResponse = `{
   "networkItemType":"NETWORK",
   "vpnRegionId":"us-east-1",
   "tunnelingProtocol":"IPSEC",
+  "licensed":true,
   "ipSecConfig":{
     "platform":"AWS",
     "authenticationType":"SHARED_SECRET",
@@ -759,7 +761,8 @@ const openVPNConnectorResponse = `{
   "networkItemId":"net-1",
   "networkItemType":"NETWORK",
   "vpnRegionId":"us-east-1",
-  "tunnelingProtocol":"OPENVPN"
+  "tunnelingProtocol":"OPENVPN",
+  "licensed":true
 }`
 
 // openVPNHandler answers the connector routes plus the profile and token endpoints.
@@ -828,7 +831,7 @@ func hostConnectorHandler() http.Handler {
 			_, _ = w.Write([]byte("host-token"))
 		default:
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"id":"conn-9","name":"host-connector","networkItemId":"host-1","networkItemType":"HOST","vpnRegionId":"us-east-1"}`))
+			_, _ = w.Write([]byte(`{"id":"conn-9","name":"host-connector","networkItemId":"host-1","networkItemType":"HOST","vpnRegionId":"us-east-1","licensed":true}`))
 		}
 	})
 }
@@ -948,4 +951,151 @@ func TestUnitNetworkConnectorUpdate_StatusError(t *testing.T) {
 
 	diags := resourceNetworkConnectorUpdate(context.Background(), d, c)
 	assert.True(t, diags.HasError())
+}
+
+func statusConnectorHandler(connectorPath string, licensed bool) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case connectorPath + "/profile":
+			_, _ = w.Write([]byte("profile"))
+		case connectorPath + "/profile/encrypt":
+			_, _ = w.Write([]byte("token"))
+		case connectorPath + "/suspend", connectorPath + "/activate":
+		default:
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"id":"conn-1","name":"test-connector","networkItemId":"item-1","vpnRegionId":"us-east-1","tunnelingProtocol":"OPENVPN","licensed":%t}`, licensed)
+		}
+	})
+}
+
+func assertStatusCall(t *testing.T, captured *capturingServer, connectorPath, want string) {
+	t.Helper()
+	for _, action := range []string{"suspend", "activate"} {
+		assert.Equal(t, action == want, captured.called(http.MethodPut, connectorPath+"/"+action),
+			"%s call expected=%t; saw %v", action, action == want, captured.paths())
+	}
+}
+
+var connectorCreateStatusCases = map[string]struct {
+	status   string
+	licensed bool
+	want     string
+}{
+	"active and licensed":      {status: "ACTIVE", licensed: true},
+	"suspended and licensed":   {status: "SUSPENDED", licensed: true, want: "suspend"},
+	"active and unlicensed":    {status: "ACTIVE", licensed: false, want: "activate"},
+	"suspended and unlicensed": {status: "SUSPENDED", licensed: false},
+}
+
+func TestUnitConnectorStatus(t *testing.T) {
+	assert.Equal(t, "ACTIVE", connectorStatus(true))
+	assert.Equal(t, "SUSPENDED", connectorStatus(false))
+}
+
+func TestUnitNetworkConnectorCreate_Status(t *testing.T) {
+	const connectorPath = "/api/v1/networks/connectors/conn-1"
+	for name, tc := range connectorCreateStatusCases {
+		t.Run(name, func(t *testing.T) {
+			c, captured := newNetworkConnectorTestClient(t, statusConnectorHandler(connectorPath, tc.licensed))
+			d := schema.TestResourceDataRaw(t, resourceNetworkConnector().Schema, map[string]interface{}{
+				"name":          "test-connector",
+				"network_id":    "net-1",
+				"vpn_region_id": "us-east-1",
+				"status":        tc.status,
+			})
+
+			diags := resourceNetworkConnectorCreate(context.Background(), d, c)
+			require.False(t, diags.HasError(), "unexpected diagnostics: %v", diags)
+			assertStatusCall(t, captured, connectorPath, tc.want)
+			assert.Equal(t, tc.status, d.Get("status"))
+		})
+	}
+}
+
+func TestUnitHostConnectorCreate_Status(t *testing.T) {
+	const connectorPath = "/api/v1/hosts/connectors/conn-1"
+	for name, tc := range connectorCreateStatusCases {
+		t.Run(name, func(t *testing.T) {
+			c, captured := newNetworkConnectorTestClient(t, statusConnectorHandler(connectorPath, tc.licensed))
+			d := schema.TestResourceDataRaw(t, resourceHostConnector().Schema, map[string]interface{}{
+				"name":          "test-connector",
+				"host_id":       "host-1",
+				"vpn_region_id": "us-east-1",
+				"status":        tc.status,
+			})
+
+			diags := resourceHostConnectorCreate(context.Background(), d, c)
+			require.False(t, diags.HasError(), "unexpected diagnostics: %v", diags)
+			assertStatusCall(t, captured, connectorPath, tc.want)
+			assert.Equal(t, tc.status, d.Get("status"))
+		})
+	}
+}
+
+func TestUnitConnectorCreate_StatusError(t *testing.T) {
+	tests := map[string]struct {
+		connectorPath string
+		resource      *schema.Resource
+		raw           map[string]interface{}
+		create        schema.CreateContextFunc
+	}{
+		"network": {
+			connectorPath: "/api/v1/networks/connectors/conn-1",
+			resource:      resourceNetworkConnector(),
+			raw:           map[string]interface{}{"name": "test-connector", "network_id": "net-1", "vpn_region_id": "us-east-1", "status": "SUSPENDED"},
+			create:        resourceNetworkConnectorCreate,
+		},
+		"host": {
+			connectorPath: "/api/v1/hosts/connectors/conn-1",
+			resource:      resourceHostConnector(),
+			raw:           map[string]interface{}{"name": "test-connector", "host_id": "host-1", "vpn_region_id": "us-east-1", "status": "SUSPENDED"},
+			create:        resourceHostConnectorCreate,
+		},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ok := statusConnectorHandler(tc.connectorPath, true)
+			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == tc.connectorPath+"/suspend" {
+					w.WriteHeader(http.StatusConflict)
+					_, _ = w.Write([]byte(`{"error":"cannot suspend"}`))
+					return
+				}
+				ok.ServeHTTP(w, r)
+			})
+			c, captured := newNetworkConnectorTestClient(t, handler)
+			d := schema.TestResourceDataRaw(t, tc.resource.Schema, tc.raw)
+
+			diags := tc.create(context.Background(), d, c)
+			assert.True(t, diags.HasError(), "a failed suspend must surface")
+			assert.Equal(t, "conn-1", d.Id(), "the connector was created, so its ID must be kept")
+			assert.False(t, captured.called(http.MethodPost, tc.connectorPath+"/profile"),
+				"nothing else must run after a failed suspend; saw %v", captured.paths())
+		})
+	}
+}
+
+func TestUnitConnectorRead_StatusFromLicensed(t *testing.T) {
+	tests := map[string]struct {
+		connectorPath string
+		resource      *schema.Resource
+		read          schema.ReadContextFunc
+	}{
+		"network": {"/api/v1/networks/connectors/conn-1", resourceNetworkConnector(), resourceNetworkConnectorRead},
+		"host":    {"/api/v1/hosts/connectors/conn-1", resourceHostConnector(), resourceHostConnectorRead},
+	}
+	for name, tc := range tests {
+		for _, licensed := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s/licensed=%t", name, licensed), func(t *testing.T) {
+				c, captured := newNetworkConnectorTestClient(t, statusConnectorHandler(tc.connectorPath, licensed))
+				d := tc.resource.Data(&terraform.InstanceState{ID: "conn-1"})
+				require.Empty(t, d.Get("status"), "an imported connector starts without a status")
+
+				diags := tc.read(context.Background(), d, c)
+				require.False(t, diags.HasError(), "unexpected diagnostics: %v", diags)
+				assert.Equal(t, connectorStatus(licensed), d.Get("status"))
+				assertStatusCall(t, captured, tc.connectorPath, "")
+			})
+		}
+	}
 }
