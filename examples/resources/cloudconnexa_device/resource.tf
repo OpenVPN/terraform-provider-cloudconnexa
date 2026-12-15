@@ -18,6 +18,7 @@ resource "cloudconnexa_device" "user_device" {
   device_id   = data.cloudconnexa_devices.user_devices.devices[0].id
   name        = "user-mobile-device"
   description = "Mobile device for remote access"
+  cn          = "mobile.example.com"
 }
 
 # Output managed device information

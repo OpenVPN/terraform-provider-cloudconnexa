@@ -31,6 +31,7 @@ func dataSourceHostConnector() *schema.Resource {
 				Computed:    true,
 				Description: "The description of the connector.",
 			},
+			"cn": cnDataSourceSchema("connector"),
 			"host_id": {
 				Type:        schema.TypeString,
 				Computed:    true,
@@ -114,6 +115,7 @@ func dataSourceHostConnectorRead(ctx context.Context, data *schema.ResourceData,
 	data.SetId(connector.ID)
 	data.Set("name", connector.Name)
 	data.Set("description", connector.Description)
+	data.Set("cn", connector.CN)
 	data.Set("host_id", connector.NetworkItemID)
 	data.Set("vpn_region_id", connector.VpnRegionID)
 	data.Set("ip_v4_address", connector.IPv4Address)
