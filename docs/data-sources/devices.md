@@ -52,6 +52,7 @@ output "active_devices" {
 
 Read-Only:
 
+- `cn` (String)
 - `description` (String)
 - `id` (String)
 - `name` (String)
