@@ -2,10 +2,7 @@ package cloudconnexa
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"net/http"
 	"regexp"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -343,27 +340,7 @@ func resourceDevicePostureDelete(_ context.Context, d *schema.ResourceData, m in
 }
 
 func isDevicePostureNotFoundErr(err error) bool {
-	if isNotFoundErr(err) {
-		return true
-	}
-	var apiErr *cloudconnexa.ErrClientResponse
-	if !errors.As(err, &apiErr) || apiErr.StatusCode() != http.StatusBadRequest {
-		return false
-	}
-	var body struct {
-		ErrorDetails map[string][]struct {
-			ErrorCode string `json:"errorCode"`
-		} `json:"errorDetails"`
-	}
-	if json.Unmarshal([]byte(apiErr.Body()), &body) != nil {
-		return false
-	}
-	for _, detail := range body.ErrorDetails["devicePosture"] {
-		if detail.ErrorCode == devicePostureNotFoundErrorCode {
-			return true
-		}
-	}
-	return false
+	return isNotFoundErr(err) || hasAPIErrorCode(err, "devicePosture", devicePostureNotFoundErrorCode)
 }
 
 func expandDevicePosture(d *schema.ResourceData) *cloudconnexa.DevicePosture {

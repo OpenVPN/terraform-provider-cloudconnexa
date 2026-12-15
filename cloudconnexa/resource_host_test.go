@@ -62,6 +62,34 @@ func TestAccCloudConnexaHost_basic(t *testing.T) {
 	})
 }
 
+func TestAccCloudConnexaHost_disappears(t *testing.T) {
+	rn := "cloudconnexa_host.test"
+	name := "tf-acc-" + acctest.RandStringFromCharSet(10, alphabet)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:          func() { testAccPreCheck(t) },
+		ProviderFactories: testAccProviderFactories,
+		CheckDestroy:      testAccCheckCloudConnexaHostDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCloudConnexaHostConfigBasic(name, "deleted outside terraform", "host.example.com", "SPLIT_TUNNEL_ON"),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckCloudConnexaHostExists(rn),
+					testAccCheckCloudConnexaHostDisappears(rn),
+				),
+				ExpectNonEmptyPlan: true,
+			},
+		},
+	})
+}
+
+func testAccCheckCloudConnexaHostDisappears(rn string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		c := testAccProvider.Meta().(*cloudconnexa.Client)
+		return c.Hosts.Delete(s.RootModule().Resources[rn].Primary.ID)
+	}
+}
+
 // testAccCheckCloudConnexaHostExists asserts the resource is present in state
 // and the host can be fetched from the API.
 func testAccCheckCloudConnexaHostExists(rn string) resource.TestCheckFunc {
@@ -262,6 +290,49 @@ func TestUnitResourceHostRead_Error(t *testing.T) {
 	assert.True(t, diags.HasError())
 }
 
+func TestUnitResourceHostRead_NotFoundClearsID(t *testing.T) {
+	for name, handler := range map[string]http.Handler{
+		"400 with host not-found code": hostsHandlerBadRequest("host", hostNotFoundErrorCode),
+		"404":                          hostsHandlerError(http.StatusNotFound),
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newHostUnitTestClient(t, handler)
+			d := schema.TestResourceDataRaw(t, resourceHost().Schema, map[string]interface{}{
+				"name": "x",
+			})
+			d.SetId("host-id")
+			diags := resourceHostRead(context.Background(), d, c)
+			require.False(t, diags.HasError(), "unexpected diagnostics: %v", diags)
+			assert.Empty(t, d.Id())
+		})
+	}
+}
+
+func TestUnitResourceHostRead_OtherBadRequestKeepsError(t *testing.T) {
+	for name, handler := range map[string]http.Handler{
+		"other code":  hostsHandlerBadRequest("host", "9-11-1"),
+		"other field": hostsHandlerBadRequest("network", hostNotFoundErrorCode),
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newHostUnitTestClient(t, handler)
+			d := schema.TestResourceDataRaw(t, resourceHost().Schema, map[string]interface{}{
+				"name": "x",
+			})
+			d.SetId("host-id")
+			diags := resourceHostRead(context.Background(), d, c)
+			assert.True(t, diags.HasError())
+			assert.Equal(t, "host-id", d.Id())
+		})
+	}
+}
+
+func hostsHandlerBadRequest(field, code string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = fmt.Fprintf(w, `{"errorDetails":{%q:[{"errorCode":%q,"message":"not found","params":{}}]},"errorMessage":"Request validation failed","statusError":"Bad Request"}`, field, code)
+	})
+}
+
 // TestUnitResourceHostUpdate_Success covers the happy path of
 // resourceHostUpdate: a successful Update is immediately followed by a Read
 // that refreshes state. The handler dispatches on method so both calls
@@ -338,4 +409,14 @@ func TestUnitResourceHostDelete_Error(t *testing.T) {
 	d.SetId("host-id")
 	diags := resourceHostDelete(context.Background(), d, c)
 	assert.True(t, diags.HasError())
+}
+
+func TestUnitResourceHostDelete_NotFound(t *testing.T) {
+	c := newHostUnitTestClient(t, hostsHandlerBadRequest("host", hostNotFoundErrorCode))
+	d := schema.TestResourceDataRaw(t, resourceHost().Schema, map[string]interface{}{
+		"name": "x",
+	})
+	d.SetId("host-id")
+	diags := resourceHostDelete(context.Background(), d, c)
+	require.False(t, diags.HasError(), "unexpected diagnostics: %v", diags)
 }
