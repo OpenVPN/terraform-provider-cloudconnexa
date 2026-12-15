@@ -22,6 +22,7 @@ Use an `cloudconnexa_connector` data source to read an existing CloudConnexa con
 
 ### Read-Only
 
+- `cn` (String) The certificate CN of the connector; empty when none is set.
 - `description` (String) The description of the connector.
 - `host_id` (String) The id of the host with which the connector is associated.
 - `ip_v4_address` (String) The IPV4 address of the connector.
