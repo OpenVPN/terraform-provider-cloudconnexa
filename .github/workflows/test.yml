@@ -54,7 +54,7 @@ jobs:
     name: Matrix Test
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -78,7 +78,7 @@ jobs:
         run: |
           go mod download
       - name: TF acceptance tests
-        timeout-minutes: 10
+        timeout-minutes: 25
         env:
           OVPN_HOST: ${{ vars.OVPN_HOST }}
           CLOUDCONNEXA_BASE_URL: ${{ vars.CLOUDCONNEXA_BASE_URL }}
@@ -86,7 +86,7 @@ jobs:
           CLOUDCONNEXA_CLIENT_SECRET: ${{ secrets.CLOUDCONNEXA_CLIENT_SECRET }}
           TF_ACC: "1"
         run: |
-          go test -v -cover ./cloudconnexa
+          go test -v -cover -timeout 20m ./cloudconnexa
       # Ephemeral resources are served through the mux and observed with the echo provider;
       # the test skips itself below Terraform 1.10.
       - name: Muxed provider acceptance tests
