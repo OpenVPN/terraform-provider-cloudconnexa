@@ -31,6 +31,7 @@ func dataSourceNetworkConnector() *schema.Resource {
 				Computed:    true,
 				Description: "The description of the connector.",
 			},
+			"cn": cnDataSourceSchema("connector"),
 			"network_id": {
 				Type:        schema.TypeString,
 				Computed:    true,

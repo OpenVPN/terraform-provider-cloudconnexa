@@ -3,12 +3,12 @@
 page_title: "cloudconnexa_device Resource - terraform-provider-cloudconnexa"
 subcategory: ""
 description: |-
-  Use cloudconnexa_device to manage an existing CloudConnexa device. Devices are created automatically when users connect to the VPN. This resource allows you to update device properties like name and description.
+  Use cloudconnexa_device to manage a CloudConnexa device attached to a user. The resource creates the device in CloudConnexa and removes it on destroy.
 ---
 
 # cloudconnexa_device (Resource)
 
-Use `cloudconnexa_device` to manage an existing CloudConnexa device. Devices are created automatically when users connect to the VPN. This resource allows you to update device properties like name and description.
+Use `cloudconnexa_device` to manage a CloudConnexa device attached to a user. The resource creates the device in CloudConnexa and removes it on destroy.
 
 ## Example Usage
 
@@ -33,6 +33,7 @@ resource "cloudconnexa_device" "user_device" {
   device_id   = data.cloudconnexa_devices.user_devices.devices[0].id
   name        = "user-mobile-device"
   description = "Mobile device for remote access"
+  cn          = "mobile.example.com"
 }
 
 # Output managed device information
@@ -52,19 +53,23 @@ output "managed_device" {
 
 ### Required
 
-- `device_id` (String) The ID of the device to manage. Use the `cloudconnexa_devices` data source to find device IDs.
 - `name` (String) The name of the device.
+- `user_id` (String) The ID of the user that owns the device. Changing this recreates the device.
 
 ### Optional
 
+- `client_uuid` (String) The client UUID of the device. Set by the OpenVPN client when the device first connects; you can also pre-assign it here.
+- `cn` (String) The certificate CN that the device's certificate must match when a custom certificate authority is used. Up to 64 characters, without leading or trailing whitespace. Several devices and connectors may share a CN. Removing it from the configuration removes the CN, including one set outside Terraform.
 - `description` (String) The description of the device.
 
 ### Read-Only
 
+- `connection_status` (String) The current connection status of the device.
+- `device_id` (String) The CloudConnexa-assigned device ID.
 - `id` (String) The ID of this resource.
+- `ipv4_address` (String) The IPv4 address assigned to the device.
+- `ipv6_address` (String) The IPv6 address assigned to the device.
 - `platform` (String) The platform of the device (e.g., Windows, macOS, iOS, Android).
-- `status` (String) The status of the device (ACTIVE, INACTIVE, BLOCKED, PENDING).
-- `user_id` (String) The ID of the user who owns the device.
 
 ## Import
 
