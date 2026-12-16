@@ -699,7 +699,7 @@ func testAccCheckCloudConnexaDevicePostureDestroy(s *terraform.State) error {
 		if err == nil {
 			return fmt.Errorf("device posture %s still exists after destroy", rs.Primary.ID)
 		}
-		if !isDevicePostureNotFoundErr(err) {
+		if !isNotFoundErr(err) {
 			return err
 		}
 	}

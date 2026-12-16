@@ -11,8 +11,6 @@ import (
 	"github.com/openvpn/cloudconnexa-go-client/v2/cloudconnexa"
 )
 
-const devicePostureNotFoundErrorCode = "21-11-15"
-
 var (
 	devicePostureVersionRegexp = regexp.MustCompile(`^\d+(\.\d+){0,2}$`)
 	linuxDistributionRegexp    = regexp.MustCompile(`^[a-z0-9._-]{1,64}$`)
@@ -311,7 +309,7 @@ func resourceDevicePostureRead(_ context.Context, d *schema.ResourceData, m inte
 	c := m.(*cloudconnexa.Client)
 	dp, err := c.DevicePostures.Get(d.Id())
 	if err != nil {
-		if isDevicePostureNotFoundErr(err) {
+		if isNotFoundErr(err) {
 			d.SetId("")
 			return nil
 		}
@@ -333,14 +331,10 @@ func resourceDevicePostureUpdate(ctx context.Context, d *schema.ResourceData, m 
 
 func resourceDevicePostureDelete(_ context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	c := m.(*cloudconnexa.Client)
-	if err := c.DevicePostures.Delete(d.Id()); err != nil && !isDevicePostureNotFoundErr(err) {
+	if err := c.DevicePostures.Delete(d.Id()); err != nil && !isNotFoundErr(err) {
 		return diag.FromErr(err)
 	}
 	return nil
-}
-
-func isDevicePostureNotFoundErr(err error) bool {
-	return isNotFoundErr(err) || hasAPIErrorCode(err, "devicePosture", devicePostureNotFoundErrorCode)
 }
 
 func expandDevicePosture(d *schema.ResourceData) *cloudconnexa.DevicePosture {

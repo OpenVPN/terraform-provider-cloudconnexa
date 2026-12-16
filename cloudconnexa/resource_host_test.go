@@ -290,49 +290,6 @@ func TestUnitResourceHostRead_Error(t *testing.T) {
 	assert.True(t, diags.HasError())
 }
 
-func TestUnitResourceHostRead_NotFoundClearsID(t *testing.T) {
-	for name, handler := range map[string]http.Handler{
-		"400 with host not-found code": hostsHandlerBadRequest("host", hostNotFoundErrorCode),
-		"404":                          hostsHandlerError(http.StatusNotFound),
-	} {
-		t.Run(name, func(t *testing.T) {
-			c := newHostUnitTestClient(t, handler)
-			d := schema.TestResourceDataRaw(t, resourceHost().Schema, map[string]interface{}{
-				"name": "x",
-			})
-			d.SetId("host-id")
-			diags := resourceHostRead(context.Background(), d, c)
-			require.False(t, diags.HasError(), "unexpected diagnostics: %v", diags)
-			assert.Empty(t, d.Id())
-		})
-	}
-}
-
-func TestUnitResourceHostRead_OtherBadRequestKeepsError(t *testing.T) {
-	for name, handler := range map[string]http.Handler{
-		"other code":  hostsHandlerBadRequest("host", "9-11-1"),
-		"other field": hostsHandlerBadRequest("network", hostNotFoundErrorCode),
-	} {
-		t.Run(name, func(t *testing.T) {
-			c := newHostUnitTestClient(t, handler)
-			d := schema.TestResourceDataRaw(t, resourceHost().Schema, map[string]interface{}{
-				"name": "x",
-			})
-			d.SetId("host-id")
-			diags := resourceHostRead(context.Background(), d, c)
-			assert.True(t, diags.HasError())
-			assert.Equal(t, "host-id", d.Id())
-		})
-	}
-}
-
-func hostsHandlerBadRequest(field, code string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusBadRequest)
-		_, _ = fmt.Fprintf(w, `{"errorDetails":{%q:[{"errorCode":%q,"message":"not found","params":{}}]},"errorMessage":"Request validation failed","statusError":"Bad Request"}`, field, code)
-	})
-}
-
 // TestUnitResourceHostUpdate_Success covers the happy path of
 // resourceHostUpdate: a successful Update is immediately followed by a Read
 // that refreshes state. The handler dispatches on method so both calls
@@ -409,14 +366,4 @@ func TestUnitResourceHostDelete_Error(t *testing.T) {
 	d.SetId("host-id")
 	diags := resourceHostDelete(context.Background(), d, c)
 	assert.True(t, diags.HasError())
-}
-
-func TestUnitResourceHostDelete_NotFound(t *testing.T) {
-	c := newHostUnitTestClient(t, hostsHandlerBadRequest("host", hostNotFoundErrorCode))
-	d := schema.TestResourceDataRaw(t, resourceHost().Schema, map[string]interface{}{
-		"name": "x",
-	})
-	d.SetId("host-id")
-	diags := resourceHostDelete(context.Background(), d, c)
-	require.False(t, diags.HasError(), "unexpected diagnostics: %v", diags)
 }

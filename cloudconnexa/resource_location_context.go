@@ -150,6 +150,10 @@ func resourceLocationContextRead(ctx context.Context, d *schema.ResourceData, m 
 	id := d.Id()
 	lc, err := c.LocationContexts.Get(id)
 	if err != nil {
+		if isNotFoundErr(err) {
+			d.SetId("")
+			return diags
+		}
 		return append(diags, diag.Errorf("Failed to get location context with ID: %s, %s", id, err)...)
 	}
 	if lc == nil {
@@ -178,7 +182,7 @@ func resourceLocationContextDelete(ctx context.Context, d *schema.ResourceData, 
 	var diags diag.Diagnostics
 	routeId := d.Id()
 	err := c.LocationContexts.Delete(routeId)
-	if err != nil {
+	if err != nil && !isNotFoundErr(err) {
 		return append(diags, diag.FromErr(err)...)
 	}
 	return diags

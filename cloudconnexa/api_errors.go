@@ -4,33 +4,47 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/openvpn/cloudconnexa-go-client/v2/cloudconnexa"
 )
 
-// isNotFoundErr reports whether the API rejected the request with HTTP 404.
+var notFoundErrorCodes = []string{"9-11-6", "12-11-2", "21-11-15"}
+
+// isNotFoundErr reports whether the API rejected the request because the resource does not exist:
+// HTTP 404, or HTTP 400 carrying one of the API's not-found error codes.
 // The client surfaces a missing resource as an error rather than (nil, nil).
 func isNotFoundErr(err error) bool {
+	if errors.Is(err, cloudconnexa.ErrUserGroupNotFound) {
+		return true
+	}
 	var apiErr *cloudconnexa.ErrClientResponse
-	return errors.As(err, &apiErr) && apiErr.StatusCode() == http.StatusNotFound
-}
-
-func hasAPIErrorCode(err error, field, code string) bool {
-	var apiErr *cloudconnexa.ErrClientResponse
-	if !errors.As(err, &apiErr) || apiErr.StatusCode() != http.StatusBadRequest {
+	if !errors.As(err, &apiErr) {
 		return false
 	}
-	var body struct {
+	switch apiErr.StatusCode() {
+	case http.StatusNotFound:
+		return true
+	case http.StatusBadRequest:
+		return hasNotFoundErrorCode(apiErr.Body())
+	}
+	return false
+}
+
+func hasNotFoundErrorCode(body string) bool {
+	var response struct {
 		ErrorDetails map[string][]struct {
 			ErrorCode string `json:"errorCode"`
 		} `json:"errorDetails"`
 	}
-	if json.Unmarshal([]byte(apiErr.Body()), &body) != nil {
+	if json.Unmarshal([]byte(body), &response) != nil {
 		return false
 	}
-	for _, detail := range body.ErrorDetails[field] {
-		if detail.ErrorCode == code {
-			return true
+	for _, details := range response.ErrorDetails {
+		for _, detail := range details {
+			if slices.Contains(notFoundErrorCodes, detail.ErrorCode) {
+				return true
+			}
 		}
 	}
 	return false

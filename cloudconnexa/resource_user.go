@@ -171,6 +171,10 @@ func resourceUserRead(ctx context.Context, d *schema.ResourceData, m interface{}
 	u, err := c.Users.Get(id)
 
 	if err != nil {
+		if isNotFoundErr(err) {
+			d.SetId("")
+			return diags
+		}
 		return append(diags, diag.Errorf("Failed to get user with ID: %s, %s", id, err)...)
 	}
 	if u == nil {
@@ -263,7 +267,7 @@ func resourceUserDelete(ctx context.Context, d *schema.ResourceData, m interface
 	var diags diag.Diagnostics
 	userId := d.Id()
 	err := c.Users.Delete(userId)
-	if err != nil {
+	if err != nil && !isNotFoundErr(err) {
 		return append(diags, diag.FromErr(err)...)
 	}
 	return diags

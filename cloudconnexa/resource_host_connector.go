@@ -179,6 +179,10 @@ func resourceHostConnectorRead(ctx context.Context, d *schema.ResourceData, m in
 	id := d.Id()
 	connector, err := c.HostConnectors.GetByID(id)
 	if err != nil {
+		if isNotFoundErr(err) {
+			d.SetId("")
+			return diags
+		}
 		return append(diags, diag.Errorf("Failed to get host connector with ID: %s, %s", id, err)...)
 	}
 
@@ -210,7 +214,7 @@ func resourceHostConnectorDelete(ctx context.Context, d *schema.ResourceData, m 
 	c := m.(*cloudconnexa.Client)
 	var diags diag.Diagnostics
 	err := c.HostConnectors.Delete(d.Id(), d.Get("host_id").(string))
-	if err != nil {
+	if err != nil && !isNotFoundErr(err) {
 		return append(diags, diag.FromErr(err)...)
 	}
 	return diags

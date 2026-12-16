@@ -161,6 +161,10 @@ func resourceAccessGroupRead(ctx context.Context, d *schema.ResourceData, m inte
 	id := d.Id()
 	ag, err := c.AccessGroups.Get(id)
 	if err != nil {
+		if isNotFoundErr(err) {
+			d.SetId("")
+			return diags
+		}
 		return append(diags, diag.Errorf("Failed to get access group with ID: %s, %s", id, err)...)
 	}
 	if ag == nil {
@@ -190,7 +194,7 @@ func resourceAccessGroupDelete(ctx context.Context, d *schema.ResourceData, m in
 	var diags diag.Diagnostics
 	id := d.Id()
 	err := c.AccessGroups.Delete(id)
-	if err != nil {
+	if err != nil && !isNotFoundErr(err) {
 		return append(diags, diag.FromErr(err)...)
 	}
 	return diags

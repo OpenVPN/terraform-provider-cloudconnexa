@@ -10,8 +10,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
-const hostNotFoundErrorCode = "9-11-6"
-
 // resourceHost returns a Terraform resource schema for managing CloudConnexa hosts
 func resourceHost() *schema.Resource {
 	return &schema.Resource{
@@ -110,7 +108,7 @@ func resourceHostRead(ctx context.Context, d *schema.ResourceData, m interface{}
 	id := d.Id()
 	host, err := c.Hosts.Get(id)
 	if err != nil {
-		if isHostNotFoundErr(err) {
+		if isNotFoundErr(err) {
 			d.SetId("")
 			return diags
 		}
@@ -154,12 +152,8 @@ func resourceHostDelete(ctx context.Context, d *schema.ResourceData, m interface
 	var diags diag.Diagnostics
 	hostId := d.Id()
 	err := c.Hosts.Delete(hostId)
-	if err != nil && !isHostNotFoundErr(err) {
+	if err != nil && !isNotFoundErr(err) {
 		return append(diags, diag.FromErr(err)...)
 	}
 	return diags
-}
-
-func isHostNotFoundErr(err error) bool {
-	return isNotFoundErr(err) || hasAPIErrorCode(err, "host", hostNotFoundErrorCode)
 }
