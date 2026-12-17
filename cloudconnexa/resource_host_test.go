@@ -62,6 +62,34 @@ func TestAccCloudConnexaHost_basic(t *testing.T) {
 	})
 }
 
+func TestAccCloudConnexaHost_disappears(t *testing.T) {
+	rn := "cloudconnexa_host.test"
+	name := "tf-acc-" + acctest.RandStringFromCharSet(10, alphabet)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:          func() { testAccPreCheck(t) },
+		ProviderFactories: testAccProviderFactories,
+		CheckDestroy:      testAccCheckCloudConnexaHostDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCloudConnexaHostConfigBasic(name, "deleted outside terraform", "host.example.com", "SPLIT_TUNNEL_ON"),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckCloudConnexaHostExists(rn),
+					testAccCheckCloudConnexaHostDisappears(rn),
+				),
+				ExpectNonEmptyPlan: true,
+			},
+		},
+	})
+}
+
+func testAccCheckCloudConnexaHostDisappears(rn string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		c := testAccProvider.Meta().(*cloudconnexa.Client)
+		return c.Hosts.Delete(s.RootModule().Resources[rn].Primary.ID)
+	}
+}
+
 // testAccCheckCloudConnexaHostExists asserts the resource is present in state
 // and the host can be fetched from the API.
 func testAccCheckCloudConnexaHostExists(rn string) resource.TestCheckFunc {

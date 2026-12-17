@@ -2,10 +2,7 @@ package cloudconnexa
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"net/http"
 	"regexp"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -13,8 +10,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	"github.com/openvpn/cloudconnexa-go-client/v2/cloudconnexa"
 )
-
-const devicePostureNotFoundErrorCode = "21-11-15"
 
 var (
 	devicePostureVersionRegexp = regexp.MustCompile(`^\d+(\.\d+){0,2}$`)
@@ -314,7 +309,7 @@ func resourceDevicePostureRead(_ context.Context, d *schema.ResourceData, m inte
 	c := m.(*cloudconnexa.Client)
 	dp, err := c.DevicePostures.Get(d.Id())
 	if err != nil {
-		if isDevicePostureNotFoundErr(err) {
+		if isNotFoundErr(err) {
 			d.SetId("")
 			return nil
 		}
@@ -336,34 +331,10 @@ func resourceDevicePostureUpdate(ctx context.Context, d *schema.ResourceData, m 
 
 func resourceDevicePostureDelete(_ context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	c := m.(*cloudconnexa.Client)
-	if err := c.DevicePostures.Delete(d.Id()); err != nil && !isDevicePostureNotFoundErr(err) {
+	if err := c.DevicePostures.Delete(d.Id()); err != nil && !isNotFoundErr(err) {
 		return diag.FromErr(err)
 	}
 	return nil
-}
-
-func isDevicePostureNotFoundErr(err error) bool {
-	if isNotFoundErr(err) {
-		return true
-	}
-	var apiErr *cloudconnexa.ErrClientResponse
-	if !errors.As(err, &apiErr) || apiErr.StatusCode() != http.StatusBadRequest {
-		return false
-	}
-	var body struct {
-		ErrorDetails map[string][]struct {
-			ErrorCode string `json:"errorCode"`
-		} `json:"errorDetails"`
-	}
-	if json.Unmarshal([]byte(apiErr.Body()), &body) != nil {
-		return false
-	}
-	for _, detail := range body.ErrorDetails["devicePosture"] {
-		if detail.ErrorCode == devicePostureNotFoundErrorCode {
-			return true
-		}
-	}
-	return false
 }
 
 func expandDevicePosture(d *schema.ResourceData) *cloudconnexa.DevicePosture {

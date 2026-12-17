@@ -399,6 +399,10 @@ func resourceNetworkConnectorRead(ctx context.Context, d *schema.ResourceData, m
 	id := d.Id()
 	connector, err := c.NetworkConnectors.GetByID(id)
 	if err != nil {
+		if isNotFoundErr(err) {
+			d.SetId("")
+			return diags
+		}
 		return append(diags, diag.Errorf("Failed to get network connector with ID: %s, %s", id, err)...)
 	}
 	setNetworkConnectorData(d, connector)
@@ -423,7 +427,7 @@ func resourceNetworkConnectorDelete(ctx context.Context, d *schema.ResourceData,
 	c := m.(*cloudconnexa.Client)
 	var diags diag.Diagnostics
 	err := c.NetworkConnectors.Delete(d.Id(), d.Get("network_id").(string))
-	if err != nil {
+	if err != nil && !isNotFoundErr(err) {
 		return append(diags, diag.FromErr(err)...)
 	}
 	return diags

@@ -101,6 +101,10 @@ func resourceNetworkRead(ctx context.Context, d *schema.ResourceData, m interfac
 	id := d.Id()
 	network, err := c.Networks.Get(id)
 	if err != nil {
+		if isNotFoundErr(err) {
+			d.SetId("")
+			return diags
+		}
 		return append(diags, diag.Errorf("Failed to get network with ID: %s, %s", id, err)...)
 	}
 	if network == nil {
@@ -148,7 +152,7 @@ func resourceNetworkDelete(ctx context.Context, d *schema.ResourceData, m interf
 	var diags diag.Diagnostics
 	networkId := d.Id()
 	err := c.Networks.Delete(networkId)
-	if err != nil {
+	if err != nil && !isNotFoundErr(err) {
 		return append(diags, diag.FromErr(err)...)
 	}
 	return diags

@@ -142,6 +142,10 @@ func resourceHostApplicationRead(ctx context.Context, data *schema.ResourceData,
 	id := data.Id()
 	application, err := c.HostApplications.Get(id)
 	if err != nil {
+		if isNotFoundErr(err) {
+			data.SetId("")
+			return diags
+		}
 		return append(diags, diag.Errorf("Failed to get host application with ID: %s, %s", id, err)...)
 	}
 	if application == nil {
@@ -167,7 +171,7 @@ func resourceHostApplicationDelete(ctx context.Context, data *schema.ResourceDat
 	c := i.(*cloudconnexa.Client)
 	var diags diag.Diagnostics
 	err := c.HostApplications.Delete(data.Id())
-	if err != nil {
+	if err != nil && !isNotFoundErr(err) {
 		return append(diags, diag.FromErr(err)...)
 	}
 	return diags

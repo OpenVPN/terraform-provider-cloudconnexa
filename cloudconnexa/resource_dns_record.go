@@ -2,9 +2,7 @@ package cloudconnexa
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"net/http"
 
 	"github.com/openvpn/cloudconnexa-go-client/v2/cloudconnexa"
 
@@ -184,13 +182,6 @@ func resourceDnsRecordDelete(ctx context.Context, d *schema.ResourceData, m inte
 		return append(diags, diag.FromErr(err)...)
 	}
 	return diags
-}
-
-// isNotFoundErr reports whether the API rejected the request with HTTP 404.
-// The client surfaces a missing resource as an error rather than (nil, nil).
-func isNotFoundErr(err error) bool {
-	var apiErr *cloudconnexa.ErrClientResponse
-	return errors.As(err, &apiErr) && apiErr.StatusCode() == http.StatusNotFound
 }
 
 // getAddressesSlice converts a slice of interface{} to a slice of strings.

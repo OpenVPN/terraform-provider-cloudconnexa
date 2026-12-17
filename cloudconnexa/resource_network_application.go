@@ -139,6 +139,10 @@ func resourceNetworkApplicationRead(ctx context.Context, data *schema.ResourceDa
 	id := data.Id()
 	application, err := c.NetworkApplications.Get(id)
 	if err != nil {
+		if isNotFoundErr(err) {
+			data.SetId("")
+			return diags
+		}
 		return append(diags, diag.Errorf("Failed to get network application with ID: %s, %s", id, err)...)
 	}
 	if application == nil {
@@ -154,7 +158,7 @@ func resourceNetworkApplicationDelete(ctx context.Context, data *schema.Resource
 	c := i.(*cloudconnexa.Client)
 	var diags diag.Diagnostics
 	err := c.NetworkApplications.Delete(data.Id())
-	if err != nil {
+	if err != nil && !isNotFoundErr(err) {
 		return append(diags, diag.FromErr(err)...)
 	}
 	return diags

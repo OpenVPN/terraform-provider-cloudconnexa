@@ -148,6 +148,10 @@ func resourceNetworkIpServiceRead(ctx context.Context, data *schema.ResourceData
 	id := data.Id()
 	service, err := c.NetworkIPServices.Get(id)
 	if err != nil {
+		if isNotFoundErr(err) {
+			data.SetId("")
+			return diags
+		}
 		return append(diags, diag.Errorf("Failed to get network IP service with ID: %s, %s", id, err)...)
 	}
 	if service == nil {
@@ -174,7 +178,7 @@ func resourceNetworkIpServiceDelete(ctx context.Context, data *schema.ResourceDa
 	c := i.(*cloudconnexa.Client)
 	var diags diag.Diagnostics
 	err := c.NetworkIPServices.Delete(data.Id())
-	if err != nil {
+	if err != nil && !isNotFoundErr(err) {
 		return append(diags, diag.FromErr(err)...)
 	}
 	return diags

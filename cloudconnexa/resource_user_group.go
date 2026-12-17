@@ -244,7 +244,7 @@ func resourceUserGroupDelete(ctx context.Context, data *schema.ResourceData, i i
 	c := i.(*cloudconnexa.Client)
 	var diags diag.Diagnostics
 	err := c.UserGroups.Delete(data.Id())
-	if err != nil {
+	if err != nil && !isNotFoundErr(err) {
 		return append(diags, diag.FromErr(err)...)
 	}
 	data.SetId("")
@@ -267,6 +267,10 @@ func resourceUserGroupRead(ctx context.Context, data *schema.ResourceData, i int
 	id := data.Id()
 	userGroup, err := c.UserGroups.Get(id)
 	if err != nil {
+		if isNotFoundErr(err) {
+			data.SetId("")
+			return diags
+		}
 		return append(diags, diag.Errorf("Failed to get user group with ID: %s, %s", id, err)...)
 	}
 

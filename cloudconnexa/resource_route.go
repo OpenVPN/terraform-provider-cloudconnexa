@@ -165,7 +165,7 @@ func resourceRouteDelete(ctx context.Context, d *schema.ResourceData, m interfac
 	var diags diag.Diagnostics
 	routeId := d.Id()
 	err := c.Routes.Delete(routeId)
-	if err != nil {
+	if err != nil && !isNotFoundErr(err) {
 		return append(diags, diag.FromErr(err)...)
 	}
 	return diags

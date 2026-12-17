@@ -107,6 +107,10 @@ func resourceDeviceRead(ctx context.Context, d *schema.ResourceData, m interface
 	userID := d.Get("user_id").(string)
 	device, err := c.Devices.GetByID(userID, d.Id())
 	if err != nil {
+		if isNotFoundErr(err) {
+			d.SetId("")
+			return nil
+		}
 		return diag.Errorf("Failed to get device with ID %s: %s", d.Id(), err)
 	}
 
@@ -149,7 +153,7 @@ func resourceDeviceDelete(ctx context.Context, d *schema.ResourceData, m interfa
 	c := m.(*cloudconnexa.Client)
 
 	userID := d.Get("user_id").(string)
-	if err := c.Devices.Delete(userID, d.Id()); err != nil {
+	if err := c.Devices.Delete(userID, d.Id()); err != nil && !isNotFoundErr(err) {
 		return diag.FromErr(err)
 	}
 	d.SetId("")

@@ -108,6 +108,10 @@ func resourceHostRead(ctx context.Context, d *schema.ResourceData, m interface{}
 	id := d.Id()
 	host, err := c.Hosts.Get(id)
 	if err != nil {
+		if isNotFoundErr(err) {
+			d.SetId("")
+			return diags
+		}
 		return append(diags, diag.Errorf("Failed to get host with ID: %s, %s", id, err)...)
 	}
 	d.Set("name", host.Name)
@@ -148,7 +152,7 @@ func resourceHostDelete(ctx context.Context, d *schema.ResourceData, m interface
 	var diags diag.Diagnostics
 	hostId := d.Id()
 	err := c.Hosts.Delete(hostId)
-	if err != nil {
+	if err != nil && !isNotFoundErr(err) {
 		return append(diags, diag.FromErr(err)...)
 	}
 	return diags
